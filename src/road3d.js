@@ -18,8 +18,8 @@ const CROSS_HALF = 1.5; // half length of the crosswalk along the road
 const STOP_X = CROSS_HALF + 0.5; // cars stop with their nose here
 const START_Z = 6.6;
 const END_Z = -6.6;
-const TURTLE_MAX_SPEED = 1.6; // world units per second: he is not hurrying
-const BLOCK_DIST = 3.0; // lane is blocked when the turtle is this close to it
+const TURTLE_SPEED_DESKTOP = 1.6; // world units per second: he is not hurrying
+const TURTLE_SPEED_PHONE = 2.7; // phones scroll a shorter section, so he walks a little faster
 const CARS_PER_LANE = 6;
 const CAR_LEN = 2.5;
 const TURTLE_LEN = 1.9;
@@ -97,6 +97,9 @@ function blobTexture() {
 export async function init(opts) {
   const { mount, outer, caption, hud } = opts;
   const auto = !!opts.auto;
+  const phone = !auto && (window.innerWidth || 1000) <= 760;
+  const TURTLE_MAX_SPEED = phone ? TURTLE_SPEED_PHONE : TURTLE_SPEED_DESKTOP;
+  const BLOCK_DIST = phone ? 3.9 : 3.0; // a lane is blocked when the turtle is this close to it
   const SPAWN_X = opts.slab || 12; // half length of the little diorama; cars grow in and shrink out at its ends
   const SLAB_Z = 7.4, SLAB_H = 0.9;
 
