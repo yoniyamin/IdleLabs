@@ -20,7 +20,6 @@ const START_Z = 6.6;
 const END_Z = -6.6;
 const TURTLE_MAX_SPEED = 1.6; // world units per second: he is not hurrying
 const BLOCK_DIST = 3.0; // lane is blocked when the turtle is this close to it
-const SPAWN_X = 20;
 const CARS_PER_LANE = 6;
 const CAR_LEN = 2.5;
 const TURTLE_LEN = 1.9;
@@ -66,22 +65,22 @@ function textSprite(text, opts) {
 
 function signSprite() {
   const c = document.createElement("canvas");
-  c.width = 256; c.height = 256;
+  c.width = 320; c.height = 320;
   const g = c.getContext("2d");
-  g.translate(128, 128); g.rotate(Math.PI / 4);
-  g.fillStyle = "#ffd23f"; g.strokeStyle = "#182745"; g.lineWidth = 10;
-  g.beginPath(); g.roundRect(-84, -84, 168, 168, 18); g.fill(); g.stroke();
+  g.translate(160, 160); g.rotate(Math.PI / 4);
+  g.fillStyle = "#ffd23f"; g.strokeStyle = "#182745"; g.lineWidth = 9;
+  g.beginPath(); g.roundRect(-100, -100, 200, 200, 20); g.fill(); g.stroke();
   g.rotate(-Math.PI / 4);
-  g.fillStyle = "#182745"; g.font = "800 30px Inter, system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-  g.fillText("TURTLE", 0, 24); g.fillText("CROSSING", 0, 58);
-  g.fillStyle = "#2f9a58";
-  g.beginPath(); g.ellipse(0, -34, 36, 22, 0, Math.PI, 0); g.fill();
-  g.beginPath(); g.arc(38, -30, 9, 0, Math.PI * 2); g.fill();
-  g.fillRect(-26, -30, 10, 12); g.fillRect(10, -30, 10, 12);
+  g.fillStyle = "#182745"; g.font = "800 27px Inter, system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  g.fillText("TURTLE", 0, 26, 150); g.fillText("CROSSING", 0, 56, 150);
+  g.fillStyle = "#267840";
+  g.beginPath(); g.ellipse(0, -34, 40, 25, 0, Math.PI, 0); g.fill();
+  g.beginPath(); g.arc(42, -30, 10, 0, Math.PI * 2); g.fill();
+  g.fillRect(-30, -31, 11, 13); g.fillRect(12, -31, 11, 13);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-  s.scale.set(2.1, 2.1, 1);
+  s.scale.set(2.2, 2.2, 1);
   return s;
 }
 
@@ -98,8 +97,11 @@ function blobTexture() {
 export async function init(opts) {
   const { mount, outer, caption, hud } = opts;
   const auto = !!opts.auto;
+  const SPAWN_X = opts.slab || 12; // half length of the little diorama; cars grow in and shrink out at its ends
+  const SLAB_Z = 7.4, SLAB_H = 0.9;
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: "high-performance" });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
+  renderer.setClearColor(0x000000, 0);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.domElement.style.cssText = "position:absolute;inset:0;width:100%;height:100%;display:block";
@@ -107,9 +109,6 @@ export async function init(opts) {
   mount.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  const SKY = new THREE.Color("#cfe9f7");
-  scene.background = SKY;
-  scene.fog = new THREE.Fog(SKY, 40, 110);
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb9d79a, 1.55));
   const sun = new THREE.DirectionalLight(0xfff3d6, 2.2);
   sun.position.set(-8, 14, 10);
@@ -119,22 +118,28 @@ export async function init(opts) {
   scene.add(world);
 
   // ---- ground, road, crosswalk
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(140, 60), new THREE.MeshLambertMaterial({ color: "#bfe3a0" }));
-  grass.rotation.x = -Math.PI / 2; grass.position.y = -0.02;
-  world.add(grass);
-  const road = new THREE.Mesh(new THREE.BoxGeometry(140, 0.1, ROAD_HALF * 2), new THREE.MeshLambertMaterial({ color: "#4b5158" }));
+  const hx = SPAWN_X, hz = SLAB_Z, rr = 1.7;
+  const shape = new THREE.Shape();
+  shape.moveTo(-hx + rr, -hz); shape.lineTo(hx - rr, -hz); shape.quadraticCurveTo(hx, -hz, hx, -hz + rr);
+  shape.lineTo(hx, hz - rr); shape.quadraticCurveTo(hx, hz, hx - rr, hz); shape.lineTo(-hx + rr, hz);
+  shape.quadraticCurveTo(-hx, hz, -hx, hz - rr); shape.lineTo(-hx, -hz + rr); shape.quadraticCurveTo(-hx, -hz, -hx + rr, -hz);
+  const slabGeo = new THREE.ExtrudeGeometry(shape, { depth: SLAB_H, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 3, curveSegments: 12 });
+  const slab = new THREE.Mesh(slabGeo, [new THREE.MeshLambertMaterial({ color: "#c6e8ab" }), new THREE.MeshLambertMaterial({ color: "#d9c9a3" })]);
+  slab.rotation.x = -Math.PI / 2; slab.position.y = -(SLAB_H + 0.12) - 0.02;
+  world.add(slab);
+  const road = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, 0.1, ROAD_HALF * 2), new THREE.MeshLambertMaterial({ color: "#44505e" }));
   road.position.y = -0.03;
   world.add(road);
-  const curbMat = new THREE.MeshLambertMaterial({ color: "#e4e7e9" });
+  const curbMat = new THREE.MeshLambertMaterial({ color: "#eef1f3" });
   [-1, 1].forEach((s) => {
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(140, 0.14, 0.34), curbMat);
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(hx * 2, 0.14, 0.34), curbMat);
     curb.position.set(0, 0.0, s * (ROAD_HALF + 0.17));
     world.add(curb);
   });
   const paint = new THREE.MeshBasicMaterial({ color: "#f6f7f8" });
   const yellow = new THREE.MeshBasicMaterial({ color: "#ffd23f" });
   for (let x = -34; x < 34; x += 3) {
-    if (Math.abs(x) < CROSS_HALF + 1.2) continue;
+    if (Math.abs(x) < CROSS_HALF + 1.2 || Math.abs(x) > hx - 1) continue;
     [-2, 0, 2].forEach((z) => {
       const dash = new THREE.Mesh(new THREE.PlaneGeometry(1.5, z === 0 ? 0.14 : 0.1), z === 0 ? yellow : paint);
       dash.rotation.x = -Math.PI / 2; dash.position.set(x, 0.03, z);
@@ -165,15 +170,23 @@ export async function init(opts) {
   treeGltf.scene.updateMatrixWorld(true);
   tmpBox.setFromObject(treeGltf.scene);
   const treeH = tmpBox.max.y - tmpBox.min.y || 1;
-  const treeSpots = [[-14, 9], [-8, 11], [-3, 8.5], [5, 10], [11, 8.5], [16, 11], [-16, -9], [-9, -10.5], [-2, -8.5], [6, -10], [12, -9], [17, -11], [0, 14], [-12, -14], [10, -14]];
+  const treeSpots = [];
+  for (let x = -hx + 2.2, i = 0; x <= hx - 2; x += 3.1, i++) {
+    if (Math.abs(x) < 3.2) continue;
+    treeSpots.push([x + Math.sin(i * 2.3) * 0.5, (i % 2 ? 6.2 : 6.7)]);
+    treeSpots.push([x + 1.2 + Math.cos(i * 1.7) * 0.5, -(i % 2 ? 6.7 : 6.2)]);
+  }
   treeSpots.forEach(([x, z], i) => {
     const t = treeGltf.scene.clone(true);
-    const sc = (2.6 + (i % 3) * 0.5) / treeH;
+    const sc = (1.7 + (i % 3) * 0.35) / treeH;
     t.scale.setScalar(sc);
     t.position.set(x, -tmpBox.min.y * sc, z);
     t.rotation.y = i * 1.3;
     world.add(t);
   });
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobTexture(), transparent: true, depthWrite: false, opacity: 0.9 }));
+  shadow.rotation.x = -Math.PI / 2; shadow.scale.set(hx * 2 + 4, hz * 2 + 4, 1); shadow.position.y = -(SLAB_H + 0.3);
+  world.add(shadow);
 
   // ---- car factory
   const blob = blobTexture();
@@ -238,8 +251,8 @@ export async function init(opts) {
   // prefill so the road is busy straight away
   LANES.forEach((lane, li) => {
     const mine = cars.filter((c) => c.li === li);
-    mine.forEach((c, i) => {
-      c.active = true; c.x = lane.dir * (-SPAWN_X + 6 + i * 6.6 + Math.random() * 1.5);
+    mine.slice(0, Math.max(2, Math.floor((SPAWN_X * 2 - 6) / 6.6))).forEach((c, i) => {
+      c.active = true; c.x = lane.dir * (-SPAWN_X + 4 + i * 6.6 + Math.random() * 1.2);
       c.v = c.vmax; c.root.visible = true;
     });
   });
@@ -290,13 +303,16 @@ export async function init(opts) {
     camera.aspect = W / H;
     portrait = !auto && camera.aspect < 0.9;
     world.rotation.y = portrait ? -Math.PI / 2 : 0;
-    sprites.forEach(([s, b]) => s.scale.copy(b).multiplyScalar(portrait ? 1.6 : 1));
+    sprites.forEach(([s, b]) => s.scale.copy(b).multiplyScalar(portrait ? 1.6 : auto ? 1.5 : 1));
     const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    const halfAcross = portrait ? 7.4 : (opts.halfAcross || 10.5);   // what must fit across the screen
-    const halfDeep = portrait ? 13 : 6.4;       // what must fit up the screen (ground depth)
+    const halfAcross = portrait ? SLAB_Z + 2.2 : (opts.halfAcross || SPAWN_X + 3.4);   // what must fit across the screen
+    const halfDeep = portrait ? SPAWN_X + 3.6 : SLAB_Z + 1.2;       // what must fit up the screen (ground depth)
     const dW = halfAcross / (tanV * camera.aspect);
-    const dH = (halfDeep * 0.8 + 1.2) / tanV;
+    const pad = typeof opts.padTop === "function" ? opts.padTop(portrait, W, H) : (opts.padTop || 0);
+    const effH = Math.max(1, H - pad);
+    const dH = ((halfDeep * 0.8 + 1.2) / tanV) * (H / effH);
     camera.userData.dist = Math.max(dW, dH);
+    if (pad) camera.setViewOffset(W, H, 0, -pad / 2, W, H); else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   };
 
@@ -346,6 +362,7 @@ export async function init(opts) {
         c.spin += c.v * dt / 0.35;
         c.wheelNodes.forEach((w) => { if (c.tpl.axisX) w.rotation.x = c.spin * c.tpl.sign; else w.rotation.z = c.spin * c.tpl.sign; });
         c.root.position.set(c.x, 0, lane.z);
+        c.root.scale.setScalar(Math.max(0.001, clamp((SPAWN_X - Math.abs(c.x)) / 2.4, 0, 1)));
         if (Math.abs(c.x) > SPAWN_X + 2) { c.active = false; c.root.visible = false; c.honk.visible = false; }
       });
       // spawn: only when the entrance is clear (a queue backs all the way up if you stop scrolling)
@@ -356,7 +373,7 @@ export async function init(opts) {
         if (clear && Math.random() < dt * 0.9) {
           const c = free[0];
           c.active = true; c.x = entryX; c.v = c.vmax * 0.9; c.stopT = 0; c.vmax = 5.5 + Math.random() * 3.5;
-          c.root.visible = true; c.root.position.set(c.x, 0, lane.z);
+          c.root.visible = true; c.root.position.set(c.x, 0, lane.z); c.root.scale.setScalar(0.001);
         }
       }
     });
@@ -398,9 +415,9 @@ export async function init(opts) {
     stepCars(dt);
     // camera
     const d = camera.userData.dist || 22;
-    const elev = THREE.MathUtils.degToRad(portrait ? 56 : 38);
-    const tx = portrait ? -tz * 0.15 : 0;
-    const look = new THREE.Vector3(portrait ? tx : 0, 0.4, portrait ? 0 : tz * 0.18);
+    const elev = THREE.MathUtils.degToRad(portrait ? 56 : 42);
+    const tx = portrait ? -tz * 0.05 : 0;
+    const look = new THREE.Vector3(portrait ? tx : 0, 0.4, portrait ? 0 : tz * 0.05);
     camera.position.set(look.x, look.y + Math.sin(elev) * d, look.z + Math.cos(elev) * d);
     camera.lookAt(look);
     renderer.render(scene, camera);
